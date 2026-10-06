@@ -437,8 +437,8 @@ bool SensorApiService::openSensor(const configParamToRead & configParamRead)
 	     mSensorList[i].type = SENSOR_TYPE_GYROSCOPE_UNCALIBRATED;
      }
      strlcpy(&mSensorList[i].vendor[0], s[i].vendor, MAX_PATH_SIZE);
-     name = "-" + name;
-     strlcat(mSensorList[i].vendor, name.c_str(), MAX_PATH_SIZE);
+     string dashed_name = "-" + name;
+     strlcat(mSensorList[i].vendor, dashed_name.c_str(), MAX_PATH_SIZE);
      mSensorList[i].version = s[i].version;
      mSensorList[i].resolution = s[i].resolution;
      mSensorList[i].maxRange = s[i].maxRange;
