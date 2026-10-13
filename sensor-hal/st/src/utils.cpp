@@ -391,8 +391,8 @@ int device_iio_utils::get_sampling_frequency_available(char *device_dir,
 
 int device_iio_utils::get_fifo_length(const char *device_dir)
 {
-	int ret;
-	int len;
+	int ret = 0;
+	int len = 0;
 	char tmp_filaname[DEVICE_IIO_MAX_FILENAME_LEN];
 
 	/* read <iio:devicex>/hwfifo_watermark_max */
