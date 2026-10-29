@@ -55,9 +55,16 @@ if (test "x${with_glib}" = "xyes"); then
         AC_SUBST(GLIB_LIBS)
 fi
 
-PKG_CHECK_MODULES([SENSORS], [libsensors])
-AC_SUBST([SENSORS_CFLAGS])
-AC_SUBST([SENSORS_LIBS])
+AC_ARG_WITH([clog],
+      AC_HELP_STRING([--with-clog], [with CLOG (commonlog) logging enabled]))
+
+AM_CONDITIONAL(USE_CLOG, test "x${with_clog}" = "xyes")
+
+if (test "x${with_clog}" = "xyes"); then
+        PKG_CHECK_MODULES([CLOGLOG], [libclog])
+        AC_SUBST([CLOGLOG_CFLAGS])
+        AC_SUBST([CLOGLOG_LIBS])
+fi
 
 AM_CONDITIONAL(USE_GLIB, test "x${with_glib}" = "xyes")
 

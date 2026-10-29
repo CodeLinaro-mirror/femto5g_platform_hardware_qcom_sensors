@@ -17,7 +17,14 @@
 #ifndef _MPL_LOG_H
 #define _MPL_LOG_H
 
+#ifdef MPL_LOG_TAG
+#define LOG_TAG	MPL_LOG_TAG
+#else
+#define LOG_TAG	"SensorSvc_HAL:"
+#endif
+
 #include <cutils/log.h>
+#include <SensorLog.h>
 
 
 #ifdef __cplusplus
@@ -40,11 +47,11 @@ extern "C" {
 
 #define MPL_ASSERT	ALOG_ASSERT
 
-#define MPL_LOGV	ALOGV
-#define MPL_LOGD	ALOGD
-#define MPL_LOGI	ALOGI
-#define MPL_LOGW	ALOGW
-#define MPL_LOGE	ALOGE
+#define MPL_LOGV	SENSOR_LOGV
+#define MPL_LOGD	SENSOR_LOGD
+#define MPL_LOGI	SENSOR_LOGI
+#define MPL_LOGW	SENSOR_LOGW
+#define MPL_LOGE	SENSOR_LOGE
 
 #define MPL_LOGV_IF	ALOGV_IF
 #define MPL_LOGD_IF	ALOGD_IF
@@ -70,7 +77,7 @@ extern "C" {
 #else
 #define MPL_ASSERT(cond, ...)					\
 	do {							\
-		ALOGE("[IAM20680] Sensor:" __VA_ARGS__);	\
+		SENSOR_LOGE(LOG_TAG "[IAM20680] Sensor:" __VA_ARGS__);	\
 		assert(cond);					\
 	} while (0)
 #endif
@@ -78,19 +85,19 @@ extern "C" {
 #if MPL_LOG_NDEBUG
 #define MPL_LOGV(...)						\
 	if (0) {						\
-		ALOGV("[IAM20680] Sensor:" __VA_ARGS__);	\
+		SENSOR_LOGV(LOG_TAG "[IAM20680] Sensor:" __VA_ARGS__);	\
 	}
 #define MPL_LOGD(...)						\
 	if (0) {						\
-		ALOGD("[IAM20680] Sensor:" __VA_ARGS__);	\
+		SENSOR_LOGD(LOG_TAG "[IAM20680] Sensor:" __VA_ARGS__);	\
 	}
 #else
-#define MPL_LOGV(...)	ALOGV("[IAM20680] Sensor:" __VA_ARGS__)
-#define MPL_LOGD(...)	ALOGD("[IAM20680] Sensor:" __VA_ARGS__)
+#define MPL_LOGV(...)	SENSOR_LOGV(LOG_TAG "[IAM20680] Sensor:" __VA_ARGS__)
+#define MPL_LOGD(...)	SENSOR_LOGD(LOG_TAG "[IAM20680] Sensor:" __VA_ARGS__)
 #endif
-#define MPL_LOGI(...)	ALOGI("[IAM20680] Sensor:" __VA_ARGS__)
-#define MPL_LOGW(...)	ALOGW("[IAM20680] Sensor:" __VA_ARGS__)
-#define MPL_LOGE(...)	ALOGE("[IAM20680] Sensor:" __VA_ARGS__)
+#define MPL_LOGI(...)	SENSOR_LOGI(LOG_TAG "[IAM20680] Sensor:" __VA_ARGS__)
+#define MPL_LOGW(...)	SENSOR_LOGW(LOG_TAG "[IAM20680] Sensor:" __VA_ARGS__)
+#define MPL_LOGE(...)	SENSOR_LOGE(LOG_TAG "[IAM20680] Sensor:" __VA_ARGS__)
 
 #ifndef __predict_false
 #define __predict_false(exp) __builtin_expect((exp) != 0, 0)

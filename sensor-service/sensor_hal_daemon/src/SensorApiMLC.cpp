@@ -530,7 +530,7 @@ void SensorDevice::pollEvents(void) {
                 fd[i] = -1;
 
                 if (ret == -1 || event_fd[i] == -1) {
-			SENSOR_LOGE(LOG_TAG  "Failed to retrieve event fd\n")
+			SENSOR_LOGE(LOG_TAG  "Failed to retrieve event fd\n");
 				continue;
                 }
 		pollfd_iio[i].fd = event_fd[i];

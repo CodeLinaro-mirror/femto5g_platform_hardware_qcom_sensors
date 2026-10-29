@@ -37,32 +37,66 @@
 #include <stdarg.h>
 #include <string.h>
 #include <pthread.h>
-#include <vector>
 #include <utils/Log.h>
+#ifdef __cplusplus
+#include <vector>
+#endif
 
 extern int DEBUG_LEVEL;
 
-#define LOGCAT_ENABLED
-
-#define IF_SENSOR_LOGE if(( DEBUG_LEVEL >= 1) && ( DEBUG_LEVEL <= 5))
-#define IF_SENSOR_LOGW if(( DEBUG_LEVEL >= 2) && ( DEBUG_LEVEL <= 5))
-#define IF_SENSOR_LOGI if(( DEBUG_LEVEL >= 3) && ( DEBUG_LEVEL <= 5))
-#define IF_SENSOR_LOGD if(( DEBUG_LEVEL >= 4) && ( DEBUG_LEVEL <= 5))
-#define IF_SENSOR_LOGV if(( DEBUG_LEVEL >= 5) && ( DEBUG_LEVEL <= 5))
-
-#ifdef LOGCAT_ENABLED
-#define SENSOR_LOGE(...) IF_SENSOR_LOGE { ALOGE(__VA_ARGS__); }
-#define SENSOR_LOGW(...) IF_SENSOR_LOGW { ALOGW(__VA_ARGS__); }
-#define SENSOR_LOGI(...) IF_SENSOR_LOGI { ALOGI(__VA_ARGS__); }
-#define SENSOR_LOGD(...) IF_SENSOR_LOGD { ALOGD(__VA_ARGS__); }
-#define SENSOR_LOGV(...) IF_SENSOR_LOGV { ALOGV(__VA_ARGS__); }
-#else
-#define SENSOR_LOGE(...) IF_SENSOR_LOGE { printf(__VA_ARGS__); }
-#define SENSOR_LOGW(...) IF_SENSOR_LOGW { printf(__VA_ARGS__); }
-#define SENSOR_LOGI(...) IF_SENSOR_LOGI { printf(__VA_ARGS__); }
-#define SENSOR_LOGD(...) IF_SENSOR_LOGD { printf(__VA_ARGS__); }
-#define SENSOR_LOGV(...) IF_SENSOR_LOGV { printf(__VA_ARGS__); }
+#ifdef __cplusplus
+extern "C" {
 #endif
+
+typedef enum {
+    SENSOR_LOG_FATAL = 0,
+    SENSOR_LOG_ERROR,
+    SENSOR_LOG_WARN,
+    SENSOR_LOG_INFO,
+    SENSOR_LOG_DEBUG,
+    SENSOR_LOG_VERBOSE
+} SensorLogLevel;
+
+typedef enum {
+    SENSOR_LOG_ID_HAL_DAEMON = 0,
+    SENSOR_LOG_ID_CLIENT_LIB
+} SensorLogComponent;
+
+int SensorLogRegister(SensorLogComponent component);
+void SensorLogUnregister(void);
+int SensorLogWrite(SensorLogLevel level, const char *fmt, ...)
+#ifdef __GNUC__
+    __attribute__((format(printf, 2, 3)))
+#endif
+    ;
+int SensorLogBackendActive(void);
+int SensorLogDefaultEnabled(SensorLogLevel level);
+
+#ifdef __cplusplus
+}
+#endif
+
+#define SENSOR_LOG_DEFAULT_E(...) \
+    do { if (SensorLogDefaultEnabled(SENSOR_LOG_ERROR)) ALOGE(__VA_ARGS__); } while (0)
+#define SENSOR_LOG_DEFAULT_W(...) \
+    do { if (SensorLogDefaultEnabled(SENSOR_LOG_WARN)) ALOGW(__VA_ARGS__); } while (0)
+#define SENSOR_LOG_DEFAULT_I(...) \
+    do { if (SensorLogDefaultEnabled(SENSOR_LOG_INFO)) ALOGI(__VA_ARGS__); } while (0)
+#define SENSOR_LOG_DEFAULT_D(...) \
+    do { if (SensorLogDefaultEnabled(SENSOR_LOG_DEBUG)) ALOGD(__VA_ARGS__); } while (0)
+#define SENSOR_LOG_DEFAULT_V(...) \
+    do { if (SensorLogDefaultEnabled(SENSOR_LOG_VERBOSE)) ALOGV(__VA_ARGS__); } while (0)
+
+#define SENSOR_LOGE(...) \
+    do { if (!SensorLogWrite(SENSOR_LOG_ERROR, __VA_ARGS__)) SENSOR_LOG_DEFAULT_E(__VA_ARGS__); } while (0)
+#define SENSOR_LOGW(...) \
+    do { if (!SensorLogWrite(SENSOR_LOG_WARN, __VA_ARGS__)) SENSOR_LOG_DEFAULT_W(__VA_ARGS__); } while (0)
+#define SENSOR_LOGI(...) \
+    do { if (!SensorLogWrite(SENSOR_LOG_INFO, __VA_ARGS__)) SENSOR_LOG_DEFAULT_I(__VA_ARGS__); } while (0)
+#define SENSOR_LOGD(...) \
+    do { if (!SensorLogWrite(SENSOR_LOG_DEBUG, __VA_ARGS__)) SENSOR_LOG_DEFAULT_D(__VA_ARGS__); } while (0)
+#define SENSOR_LOGV(...) \
+    do { if (!SensorLogWrite(SENSOR_LOG_VERBOSE, __VA_ARGS__)) SENSOR_LOG_DEFAULT_V(__VA_ARGS__); } while (0)
 
 #define MAX_FIR_COEF_ORDER          20
 
@@ -84,6 +118,8 @@ int CheckDiagEnabled(const char *client_name);
  * @param suffix: suffix for sensor conf key (eg:suffix=ACC_400 means look for FIR_COEFFICIENT_ACC_400 and so on)
  * @return Returns size of coefficient array on success else returns -1
  */
+#ifdef __cplusplus
 int GetFIRCoefficient(std::vector<float> &coef, char *suffix);
+#endif
 
 #endif //__SENSOR_LOG__
