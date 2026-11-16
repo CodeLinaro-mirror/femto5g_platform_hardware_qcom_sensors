@@ -234,7 +234,7 @@ static int frac_to_float_array(char *str_arr, std::vector<float> &out, size_t ma
 
 int CheckDiagEnabled(const char *client_name)
 {
-    char diag_clients[MAX_DIAG_CLIENTS * MAX_CLIENT_NAME_LEN + 1];//+1 for /0
+    char diag_clients[MAX_DIAG_CLIENTS * MAX_CLIENT_NAME_LEN + 1] = {0};//+1 for /0
     int ret = Sensor_Read_Sensor_Config(SENSOR_CONF_PATH, "DIAG_CLIENTS=", "%s", (void*)&diag_clients[0]);
     if(ret != 0)
     {
@@ -256,8 +256,8 @@ int CheckDiagEnabled(const char *client_name)
 
 int GetFIRCoefficient(std::vector<float> &coef, char *suffix)
 {
-    char conf_coef[1024];
-    char key_val[1024];
+    char conf_coef[1024] = {0};
+    char key_val[1024] = {0};
     int order = 0;
     int ret = 0;
 
