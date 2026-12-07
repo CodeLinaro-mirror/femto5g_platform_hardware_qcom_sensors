@@ -45,6 +45,7 @@ SensorClient - constructor
 ******************************************************************************/
 SensorClient::SensorClient(CapabilitiesCb capabitiescb) {
 
+    SensorLogRegister(SENSOR_LOG_ID_CLIENT_LIB);
     DebugLevel = SensorReadDebugLevel();
     SENSOR_LOGI(LOG_TAG "debug_level %d\n", DebugLevel);
 
@@ -60,6 +61,7 @@ SensorClient::~SensorClient() {
         mApiImpl->destroy();
         // deletion of mApiImpl will be done after messages in the queue are processed
     }
+    SensorLogUnregister();
 }
 
 /******************************************************************************

@@ -20,7 +20,12 @@
 #ifndef __SENSORD_PLTF_H
 #define __SENSORD_PLTF_H
 
+#ifndef LOG_TAG
+#define LOG_TAG "SensorSvc_HAL:"
+#endif
+
 #include <utils/Log.h>
+#include <SensorLog.h>
 
 #ifdef __cplusplus
 extern "C"
@@ -59,12 +64,13 @@ extern "C"
 #define PDEBUG(fmt, args...) BS_LOG(LOG_LEVEL_D, BS_LOG_FORMAT(fmt, "[DEBUG]"), ##args)
 */
 
-#define PLADON(fmt, args...) ALOGD("[VERBOSE] Sensor: " fmt "\n", ##args)
-#define PNOTE(fmt, args...) ALOGI("[VERBOSE] Sensor: " fmt "\n", ##args)
-#define PERR(fmt, args...) ALOGE("[VERBOSE] Sensor: " fmt "\n", ##args)
-#define PWARN(fmt, args...) ALOGW("[VERBOSE] Sensor: " fmt "\n", ##args)
-#define PINFO(fmt, args...) ALOGI("[VERBOSE] Sensor: " fmt "\n", ##args)
-#define PDEBUG(fmt, args...) ALOGD("[VERBOSE] Sensor: " fmt "\n", ##args)
+#define SENSOR_PREFIX "[VERBOSE] Sensor: "
+#define PLADON(fmt, args...) SENSOR_LOGD(LOG_TAG SENSOR_PREFIX fmt "\n", ##args)
+#define PNOTE(fmt, args...) SENSOR_LOGI(LOG_TAG SENSOR_PREFIX fmt "\n", ##args)
+#define PERR(fmt, args...) SENSOR_LOGE(LOG_TAG SENSOR_PREFIX fmt "\n", ##args)
+#define PWARN(fmt, args...) SENSOR_LOGW(LOG_TAG SENSOR_PREFIX fmt "\n", ##args)
+#define PINFO(fmt, args...) SENSOR_LOGI(LOG_TAG SENSOR_PREFIX fmt "\n", ##args)
+#define PDEBUG(fmt, args...) SENSOR_LOGD(LOG_TAG SENSOR_PREFIX fmt "\n", ##args)
 
 extern int64_t sensord_get_tmstmp_ns(void);
 extern void trace_log(uint32_t level, const char *fmt, ...);

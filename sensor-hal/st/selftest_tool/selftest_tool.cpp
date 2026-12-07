@@ -63,9 +63,9 @@ int main(int argc, char **argv)
 	handler_list.num = 0;
 
 	if (argc == 1)
-		ALOGI("no arguments, all available selftest will be executed.");
+		SENSOR_LOGI("no arguments, all available selftest will be executed.");
 	else {
-		ALOGI("parsing command line arguments...");
+		SENSOR_LOGI("parsing command line arguments...");
 
 		while ((c = getopt(argc, argv, "h:")) != -1) {
 			switch (c) {
@@ -74,20 +74,20 @@ int main(int argc, char **argv)
 				handler_list.num++;
 
 				if (handler_list.num >= ST_SELFTEST_COMMAND_LINE_LENGTH) {
-					ALOGE("too many arguments...Abort!");
+					SENSOR_LOGE("too many arguments...Abort!");
 					return -1;
 				}
 
 				break;
 
 			case '?':
-				ALOGI("invalid option. Abort!");
+				SENSOR_LOGI("invalid option. Abort!");
 				return -1;
 			}
 		}
 
 		if (handler_list.num == 0)
-			ALOGE("no valid arguments. All available selftest will be executed.");
+			SENSOR_LOGE("no valid arguments. All available selftest will be executed.");
 	}
 
 #if (CONFIG_ST_HAL_ANDROID_VERSION >= ST_HAL_MARSHMALLOW_VERSION)
@@ -98,7 +98,7 @@ int main(int argc, char **argv)
 
 	sensors_available = sensor_manager->getSensorList(&list);
 	if (sensors_available <= 0) {
-		ALOGE("no sensors available");
+		SENSOR_LOGE("no sensors available");
 		return -ENODEV;
 	}
 
@@ -126,7 +126,7 @@ int main(int argc, char **argv)
 				break;
 			}
 			if (i == sensors_available)
-				ALOGE("sensor handle not found: (%d). Selftest will be skipped.", handler_list.handle[n]);
+				SENSOR_LOGE("sensor handle not found: (%d). Selftest will be skipped.", handler_list.handle[n]);
 		}
 	}
 
@@ -149,14 +149,14 @@ int main(int argc, char **argv)
 			continue;
 
 		if (err == 0) {
-			ALOGW("\"%s\": timeout waiting for selftest result", (const char *)list[i]->getName());
+			SENSOR_LOGW("\"%s\": timeout waiting for selftest result", (const char *)list[i]->getName());
 			continue;
 		}
 
 		if (fds.revents & POLLIN) {
 			read_size = read(fd_results, &results_data, sizeof(struct selftest_results_t));
 			if (read_size != sizeof(struct selftest_results_t)) {
-				ALOGE("results format not valid");
+				SENSOR_LOGE("results format not valid");
 				continue;
 			}
 
@@ -186,15 +186,15 @@ int main(int argc, char **argv)
 					break;
 			}
 			if (g == sensors_available) {
-				ALOGE("invalid handle result from SensorHAL");
+				SENSOR_LOGE("invalid handle result from SensorHAL");
 				continue;
 			}
 
-			ALOGI("\"%s\": handle=%d result=\"%s\"", (const char *)list[g]->getName(), results_data.handle, result_string);
+			SENSOR_LOGI("\"%s\": handle=%d result=\"%s\"", (const char *)list[g]->getName(), results_data.handle, result_string);
 		}
 	}
 
-	ALOGI("Selftest finished!");
+	SENSOR_LOGI("Selftest finished!");
 
 	return 0;
 }

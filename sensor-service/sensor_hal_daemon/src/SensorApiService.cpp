@@ -437,8 +437,8 @@ bool SensorApiService::openSensor(const configParamToRead & configParamRead)
 	     mSensorList[i].type = SENSOR_TYPE_GYROSCOPE_UNCALIBRATED;
      }
      strlcpy(&mSensorList[i].vendor[0], s[i].vendor, MAX_PATH_SIZE);
-     name = "-" + name;
-     strlcat(mSensorList[i].vendor, name.c_str(), MAX_PATH_SIZE);
+     string dashed_name = "-" + name;
+     strlcat(mSensorList[i].vendor, dashed_name.c_str(), MAX_PATH_SIZE);
      mSensorList[i].version = s[i].version;
      mSensorList[i].resolution = s[i].resolution;
      mSensorList[i].maxRange = s[i].maxRange;
@@ -1131,6 +1131,19 @@ int SensorApiService::activateSensor(SensorAPIEnableReqMsg* pMsg) {
    //Activating/Deactivating the sensor
    for (int i=0 ; i < mSensorCount; i++) {
      if (pMsg->sensor_id == mSensor[i].sensor_id) {
+	// Fail activation if SensorCofig (startBatching) has not been called yet for this client
+	if (pMsg->enable == SENSOR_ENABLE) {
+		if (mSensor[i].type == SENSOR_TYPE_ACCELEROMETER && pClient->mAccBatchCount == 0) {
+			SENSOR_LOGE(LOG_TAG "<-- activateSensor failed: sensorConfig not run for Accel, client=%s\n", pMsg->mSocketName);
+			ret = SENSOR_ERROR_CONFIG_FAILED;
+			goto fail;
+		}
+		if ((mSensor[i].type == SENSOR_TYPE_GYROSCOPE || mSensor[i].type == SENSOR_TYPE_GYROSCOPE_UNCALIBRATED) && pClient->mGyroBatchCount == 0) {
+			SENSOR_LOGE(LOG_TAG "<-- activateSensor failed: sensorConfig not run for Gyro, client=%s\n", pMsg->mSocketName);
+			ret = SENSOR_ERROR_CONFIG_FAILED;
+			goto fail;
+		}
+	}
 	pClient->mActivate[i] = pMsg->enable;
 	if (mSensor[i].type == SENSOR_TYPE_ACCELEROMETER_UNCALIBRATED) {
 		pClient->mAccTracking = pMsg->enable;

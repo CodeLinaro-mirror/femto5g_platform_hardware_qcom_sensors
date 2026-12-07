@@ -60,6 +60,10 @@ fi
 AM_CONDITIONAL(USE_GLIB, test "x${with_glib}" = "xyes")
 AM_CONDITIONAL(CONFIG_ST_HAL_HAS_SELFTEST_FUNCTIONS, test "x${with_st}" = "xyes")
 
+PKG_CHECK_MODULES([SENSOR_UTILS], [sensor-util-lib])
+AC_SUBST([SENSOR_UTILS_CFLAGS])
+AC_SUBST([SENSOR_UTILS_LIBS])
+
 AC_CONFIG_FILES([ \
         Makefile \
         iam20680/Makefile \

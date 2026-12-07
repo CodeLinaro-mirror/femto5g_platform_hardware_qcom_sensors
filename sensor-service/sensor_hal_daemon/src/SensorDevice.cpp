@@ -128,12 +128,16 @@ SensorDevice::SensorInfo initSMI330() {
 	    "smi330",
 	    "in_accel_scale",
 	    "in_anglvel_scale",
-	    "", // self-test not supported
+	    "self_test", // base name; actual file is self_test_acc / self_test_gyro
 	    {},
 	    {},
 	    // wakeup_config_info: {minThreshold, maxThreshold, minDuration, maxDuration, minOdr, maxOdr}
-	    {0,0,0,0,12.5,400},
-	    {0,0,12.5},
+	    // Limits per SMI330 datasheet ANYMO_1.slope_thres (12-bit, 1/512 g per LSB)
+	    // and ANYMO_3.duration (13-bit, 1/50 s per LSB): max 4095/512 g = 7998.05 mg,
+	    // max 8191/50 s = 163820 ms. ODR is fixed at 100Hz, matching the rate
+	    // smi330_suspend() forces the accelerometer to when arming any-motion wake.
+	    {0,7998.05,0,163820,100,100},
+	    {0,0,100},
 	    "/usr/lib/libsmi330sensors.so.1.0.0",
 	    {12.5, 25, 50, 100, 200, 400},
 	    {12.5, 25, 50, 100, 200, 400},
@@ -151,6 +155,12 @@ SensorDevice::SensorInfo initSMI330() {
    };
    sensor.temp_files.push_back(SensorDevice::tempPtr("in_temp_raw"));
 
+   sensor.wakeup_files.push_back(SensorDevice::wakeupPtr("events/in_accel_x_roc_rising_en"));
+   sensor.wakeup_files.push_back(SensorDevice::wakeupPtr("events/in_accel_y_roc_rising_en"));
+   sensor.wakeup_files.push_back(SensorDevice::wakeupPtr("events/in_accel_z_roc_rising_en"));
+   sensor.wakeup_files.push_back(SensorDevice::wakeupPtr("events/roc_rising_value"));
+   sensor.wakeup_files.push_back(SensorDevice::wakeupPtr("events/roc_rising_period"));
+
    return sensor;
 }
 
@@ -165,7 +175,7 @@ SensorDevice::SensorInfo initSMI230() {
 	    "self_test",
 	    {},
 	    {},
-	    {83,1000,100,163820,12.5,12.5},
+	    {83,999,100,163820,12.5,12.5},
 	    {0,0,12.5},
 	    "/usr/lib/libsmi230sensors.so.1.0.0",
 	    {12.5, 25, 50, 100, 200, 400},
@@ -747,6 +757,46 @@ bool SensorDevice::sensorDevSelfTest(int sensor_id, int type, SelfTestType selfT
                 *selfTestTS = get_timestamp();
 	        break;
 	}
+	case SENSOR_SMI330: {
+		// SMI330 exposes separate read-only sysfs attributes (self_test_acc /
+		// self_test_gyro) that run the on-chip self-test when read and report
+		// "passed"/"failed". No enable/disable is required: the kernel driver
+		// saves and restores the sensor configuration internally.
+		if (type == SENSOR_TYPE_ACCELEROMETER_UNCALIBRATED)
+			self_test_file_name = mAccel + "events/self_test_acc";
+		else if (type == SENSOR_TYPE_GYROSCOPE_UNCALIBRATED)
+			self_test_file_name = mGyro + "events/self_test_gyro";
+		else {
+			SENSOR_LOGE(LOG_TAG "SMI330 self test not supported for sensor type %d\n", type);
+			break;
+		}
+
+		selftest_time = get_timestamp();
+		self_test_fd = fopen(self_test_file_name.c_str(), "r");
+		if (self_test_fd == NULL) {
+			SENSOR_LOGE(LOG_TAG "Failed to open %s\n", self_test_file_name.c_str());
+			result = Failed;
+			break;
+		}
+		rewind(self_test_fd);
+		if (fgets(buffer_string, sizeof(buffer_string), self_test_fd) != NULL) {
+			if (strstr(buffer_string, "passed")) {
+				SENSOR_LOGI(LOG_TAG "SMI330 self test passed buffer_string:%s\n", buffer_string);
+				result = Passed;
+			} else {
+				SENSOR_LOGE(LOG_TAG "SMI330 self test failed buffer_string:%s\n", buffer_string);
+				result = Failed;
+			}
+		} else {
+			result = Failed;
+		}
+		fclose(self_test_fd);
+		elapsed_time = get_timestamp() - selftest_time;
+		SENSOR_LOGI(LOG_TAG "SelfTest time for sensor id %d: %lldms\n", sensor_id, NS_TO_MS(elapsed_time));
+		*selfTest = result;
+		*selfTestTS = get_timestamp();
+		break;
+	}
 	default: {
 	        SENSOR_LOGE(LOG_TAG "Self Test not supported for this sensor type- %d\n", mSensorType);
 		break;
@@ -1130,7 +1180,7 @@ int SensorDevice::sensorWakeupEnable(int sensor_id, struct wakeup_config wakeup,
 		  } else if (wakeupPtr.wakeupfilePath == "anymotion_duration") {
 			  int duration = int(wakeup.duration / 20);
 			  SENSOR_LOGI(LOG_TAG "writing duration value %d to sysfs %s\n", duration, wakeupfile.c_str());
-			  *wakeupPtr.wakeupfile << wakeup.duration;
+			  *wakeupPtr.wakeupfile << duration;
 			  sensorinfo.wakeup.duration = wakeup.duration;
 		  } else if (wakeupPtr.wakeupfilePath == "anymotion_x_enable") {
 			  *wakeupPtr.wakeupfile << enable;
@@ -1139,6 +1189,43 @@ int SensorDevice::sensorWakeupEnable(int sensor_id, struct wakeup_config wakeup,
 		  } else if (wakeupPtr.wakeupfilePath == "anymotion_z_enable") {
 			  *wakeupPtr.wakeupfile << enable;
 		  } else if (wakeupPtr.wakeupfilePath == "anymotion_enable") {
+			  *wakeupPtr.wakeupfile << enable;
+		  }
+	  }
+	  if (mSensorType == SENSOR_SMI330) {
+		  if (wakeupPtr.wakeupfilePath == "events/roc_rising_value") {
+			  // ANYMO_1.slope_thres: 12-bit, 1/512 g per LSB (datasheet 7.18.2.2)
+			  int threshold_raw = (int)(wakeup.threshold * 0.512f + 0.5f);
+			  SENSOR_LOGI(LOG_TAG "writing any-motion threshold %f mg (raw %d) to sysfs %s\n",
+					  wakeup.threshold, threshold_raw, wakeupfile.c_str());
+			  *wakeupPtr.wakeupfile << threshold_raw;
+			  wakeupPtr.wakeupfile->flush();
+
+			  ifstream readback(wakeupfile);
+			  if (readback.is_open()) {
+				  int readback_raw;
+				  readback >> readback_raw;
+				  sensorinfo.wakeup.threshold = readback_raw / 0.512f;
+				  readback.close();
+			  }
+		  } else if (wakeupPtr.wakeupfilePath == "events/roc_rising_period") {
+			  // ANYMO_3.duration: 13-bit, 1/50 s (20ms) per LSB (datasheet 7.18.2.4)
+			  int duration_raw = (int)(wakeup.duration * 0.05f + 0.5f);
+			  SENSOR_LOGI(LOG_TAG "writing any-motion duration %d ms (raw %d) to sysfs %s\n",
+					  wakeup.duration, duration_raw, wakeupfile.c_str());
+			  *wakeupPtr.wakeupfile << duration_raw;
+			  wakeupPtr.wakeupfile->flush();
+
+			  ifstream readback(wakeupfile);
+			  if (readback.is_open()) {
+				  int readback_raw;
+				  readback >> readback_raw;
+				  sensorinfo.wakeup.duration = (int)(readback_raw / 0.05f);
+				  readback.close();
+			  }
+		  } else if (wakeupPtr.wakeupfilePath == "events/in_accel_x_roc_rising_en" ||
+			     wakeupPtr.wakeupfilePath == "events/in_accel_y_roc_rising_en" ||
+			     wakeupPtr.wakeupfilePath == "events/in_accel_z_roc_rising_en") {
 			  *wakeupPtr.wakeupfile << enable;
 		  }
 	  }

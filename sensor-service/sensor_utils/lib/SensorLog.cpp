@@ -37,7 +37,13 @@
 #include <errno.h>
 #include <stdlib.h>
 #include <vector>
+#include <pthread.h>
 #include <SensorDiagLog.h>
+
+#ifdef USE_CLOG
+#include "clog.h"
+#include "clog_ids.h"
+#endif
 
 #ifdef LOG_TAG
 #undef LOG_TAG
@@ -48,6 +54,208 @@
 #define SENSOR_CONF_PATH "/etc/sensors.conf"
 
 int DEBUG_LEVEL = 0;
+
+#define LOG_MAX_LENGTH 512
+
+typedef enum {
+    SENSOR_LOG_ROLE_APP = 0,
+    SENSOR_LOG_ROLE_LIBRARY
+} SensorLogRole;
+
+typedef struct {
+    SensorLogRole role;
+    const char *app_id;
+    const char *context_id;
+    const char *description;
+} SensorLogIdentity;
+
+static const SensorLogIdentity kSensorLogIdentities[] = {
+    { SENSOR_LOG_ROLE_APP, "SENS", "SHD", "Sensor Hal Daemon" },
+    { SENSOR_LOG_ROLE_LIBRARY, "SENC", "SCL", "Sensor Client Library" }
+};
+
+#define SENSOR_LOG_IDENTITY_COUNT \
+    ((int)(sizeof(kSensorLogIdentities) / sizeof(kSensorLogIdentities[0])))
+
+static pthread_mutex_t gSensorLogLock = PTHREAD_MUTEX_INITIALIZER;
+static int gSensorLogRefCount = 0;
+static int gSensorLogBackendActive = 0;
+
+#ifdef USE_CLOG
+
+static clog_context_t gClogContext = NULL;
+static int gClogAppRegistered = 0;
+static int gClogLibraryRegistered = 0;
+
+static clog_level_t SensorLogToClogLevel(SensorLogLevel level)
+{
+    switch (level) {
+        case SENSOR_LOG_FATAL: return CLOG_LEVEL_FATAL;
+        case SENSOR_LOG_ERROR: return CLOG_LEVEL_ERROR;
+        case SENSOR_LOG_WARN: return CLOG_LEVEL_WARN;
+        case SENSOR_LOG_INFO: return CLOG_LEVEL_INFO;
+        case SENSOR_LOG_DEBUG: return CLOG_LEVEL_DEBUG;
+        case SENSOR_LOG_VERBOSE: return CLOG_LEVEL_VERBOSE;
+        default: return CLOG_LEVEL_ERROR;
+    }
+}
+
+static int SensorLogBackendRegister(SensorLogComponent component)
+{
+    const SensorLogIdentity *identity = &kSensorLogIdentities[component];
+    clog_app_id_t app_id = 0;
+    clog_context_id_t context_id = 0;
+
+    if (component == SENSOR_LOG_ID_HAL_DAEMON) {
+        app_id = (clog_app_id_t)CLOG_APP_SENS;
+        context_id = (clog_context_id_t)CLOG_ACTX_SENS_SHD;
+    } else if (component == SENSOR_LOG_ID_CLIENT_LIB) {
+        context_id = (clog_context_id_t)CLOG_LCTX_SCL;
+    }
+
+    if (identity->role == SENSOR_LOG_ROLE_APP) {
+        if (CLOG_REGISTER_APP(app_id, identity->app_id, identity->description) != CLOG_RETURN_OK) {
+            return 0;
+        }
+        gClogAppRegistered = 1;
+    } else {
+        if (CLOG_REGISTER_LIBRARY() != CLOG_RETURN_OK) {
+            return 0;
+        }
+        gClogLibraryRegistered = 1;
+    }
+
+    gClogContext = CLOG_REGISTER_CONTEXT(context_id, identity->context_id,
+                                         identity->description,
+                                         CLOG_DIAG_SSID_NOT_AVAILABLE,
+                                         identity->context_id,
+                                         identity->context_id);
+    if (gClogContext == NULL) {
+        if (gClogAppRegistered) {
+            (void)CLOG_UNREGISTER_APP();
+            gClogAppRegistered = 0;
+        }
+        if (gClogLibraryRegistered) {
+            (void)CLOG_UNREGISTER_LIBRARY();
+            gClogLibraryRegistered = 0;
+        }
+        return 0;
+    }
+
+    return 1;
+}
+
+static void SensorLogBackendUnregister(void)
+{
+    if (gClogContext != NULL) {
+        (void)CLOG_UNREGISTER_CONTEXT(gClogContext);
+        gClogContext = NULL;
+    }
+    if (gClogAppRegistered) {
+        (void)CLOG_UNREGISTER_APP();
+        gClogAppRegistered = 0;
+    }
+    if (gClogLibraryRegistered) {
+        (void)CLOG_UNREGISTER_LIBRARY();
+        gClogLibraryRegistered = 0;
+    }
+}
+
+static int SensorLogBackendWrite(SensorLogLevel level, const char *message)
+{
+    return CLOG_LOG(gClogContext, SensorLogToClogLevel(level), "%s", message) == CLOG_RETURN_OK;
+}
+
+#else
+
+static int SensorLogBackendRegister(SensorLogComponent component)
+{
+    (void)component;
+    return 0;
+}
+
+static void SensorLogBackendUnregister(void)
+{
+}
+
+static int SensorLogBackendWrite(SensorLogLevel level, const char *message)
+{
+    (void)level;
+    (void)message;
+    return 0;
+}
+
+#endif
+
+int SensorLogDefaultEnabled(SensorLogLevel level)
+{
+    return DEBUG_LEVEL >= (int)level && DEBUG_LEVEL <= 5;
+}
+
+int SensorLogRegister(SensorLogComponent component)
+{
+    int active;
+
+    if ((int)component < 0 || (int)component >= SENSOR_LOG_IDENTITY_COUNT) {
+        return 0;
+    }
+
+    (void)pthread_mutex_lock(&gSensorLogLock);
+    if (gSensorLogRefCount == 0) {
+        gSensorLogBackendActive = SensorLogBackendRegister(component);
+    }
+    ++gSensorLogRefCount;
+    active = gSensorLogBackendActive;
+    (void)pthread_mutex_unlock(&gSensorLogLock);
+    return active;
+}
+
+void SensorLogUnregister(void)
+{
+    (void)pthread_mutex_lock(&gSensorLogLock);
+    if (gSensorLogRefCount > 0 && --gSensorLogRefCount == 0) {
+        if (gSensorLogBackendActive) {
+            SensorLogBackendUnregister();
+            gSensorLogBackendActive = 0;
+        }
+    }
+    (void)pthread_mutex_unlock(&gSensorLogLock);
+}
+
+int SensorLogWrite(SensorLogLevel level, const char *format, ...)
+{
+    char message[LOG_MAX_LENGTH];
+    va_list args;
+    int result;
+
+    if (format == NULL || !gSensorLogBackendActive) {
+        return 0;
+    }
+
+    va_start(args, format);
+    result = vsnprintf(message, sizeof(message), format, args);
+    va_end(args);
+    if (result < 0) {
+        return 0;
+    }
+    return SensorLogBackendWrite(level, message);
+}
+
+int SensorLogBackendActive(void)
+{
+    return gSensorLogBackendActive;
+}
+
+static void __attribute__((destructor)) SensorLogAtUnload(void)
+{
+    (void)pthread_mutex_lock(&gSensorLogLock);
+    if (gSensorLogRefCount > 0 && gSensorLogBackendActive) {
+        SensorLogBackendUnregister();
+        gSensorLogBackendActive = 0;
+        gSensorLogRefCount = 0;
+    }
+    (void)pthread_mutex_unlock(&gSensorLogLock);
+}
 
 /**
  * Sensor_Read_Sensor_Config: Read config from the given file and store the value
@@ -108,7 +316,12 @@ static int strtok_safe(const char *inp_str, const size_t inp_size, const size_t 
 {
     int idx = skip;
     int out_idx = 0;
-    int check_size = strlen(inp_str);
+    int check_size = 0;
+    if(inp_str == NULL)
+    {
+        return -1;
+    }
+    check_size = strlen(inp_str);
     if(check_size > inp_size)
     {
         check_size = inp_size;
@@ -169,8 +382,8 @@ void SetSensorDebugLevel(int debug_level) {
  */
 static int frac_to_float_array(char *str_arr, std::vector<float> &out, size_t max_size)
 {
-    char val_str[1024];
-    char val_str1[21];
+    char val_str[1024] = {0};
+    char val_str1[21] = {0};
     int numerator, denominator;
     int skip1=0;
     int skip = 0;
@@ -229,7 +442,7 @@ static int frac_to_float_array(char *str_arr, std::vector<float> &out, size_t ma
 
 int CheckDiagEnabled(const char *client_name)
 {
-    char diag_clients[MAX_DIAG_CLIENTS * MAX_CLIENT_NAME_LEN + 1];//+1 for /0
+    char diag_clients[MAX_DIAG_CLIENTS * MAX_CLIENT_NAME_LEN + 1] = {0};//+1 for /0
     int ret = Sensor_Read_Sensor_Config(SENSOR_CONF_PATH, "DIAG_CLIENTS=", "%s", (void*)&diag_clients[0]);
     if(ret != 0)
     {
@@ -251,8 +464,8 @@ int CheckDiagEnabled(const char *client_name)
 
 int GetFIRCoefficient(std::vector<float> &coef, char *suffix)
 {
-    char conf_coef[1024];
-    char key_val[1024];
+    char conf_coef[1024] = {0};
+    char key_val[1024] = {0};
     int order = 0;
     int ret = 0;
 

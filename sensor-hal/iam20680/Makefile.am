@@ -11,6 +11,10 @@ AM_CFLAGS = \
 
 ACLOCAL_AMFLAGS = -I m4
 
+AM_CFLAGS += $(SENSOR_UTILS_CFLAGS)
+requiredlibs =
+requiredlibs += $(SENSOR_UTILS_LIBS)
+
 libiam20680sensors_la_SOURCES = \
                              ./sensors/MPLSupport.cpp\
                              ./sensors/SensorsMain.cpp\
@@ -33,7 +37,7 @@ libiam20680sensors_la_CFLAGS = $(AM_CFLAGS)
 libiam20680sensors_la_LDFLAGS = -lpthread -shared -version-info 1:0:0
 libiam20680sensors_la_CPPFLAGS = $(AM_CFLAGS) $(AM_CPPFLAGS)
 endif
-libiam20680sensors_la_LIBADD = -lstdc++ -lcutils
+libiam20680sensors_la_LIBADD = $(requiredlibs) -lstdc++ -lcutils
 
 #Create and Install libraries
 lib_LTLIBRARIES = libiam20680sensors.la

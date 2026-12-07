@@ -17,7 +17,12 @@
 #ifndef LOG_H
 #define LOG_H
 
+#ifndef LOG_TAG
+#define LOG_TAG "SensorSvc_HAL:"
+#endif
+
 #include <cutils/log.h>
+#include <SensorLog.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -30,11 +35,11 @@ extern "C" {
 
 #define ASSERT		ALOG_ASSERT
 
-#define LOGV		ALOGV
-#define LOGD		ALOGD
-#define LOGI		ALOGI
-#define LOGW		ALOGW
-#define LOGE		ALOGE
+#define LOGV		SENSOR_LOGV
+#define LOGD		SENSOR_LOGD
+#define LOGI		SENSOR_LOGI
+#define LOGW		SENSOR_LOGW
+#define LOGE		SENSOR_LOGE
 
 #define LOGV_IF		ALOGV_IF
 #define LOGD_IF		ALOGD_IF
@@ -65,7 +70,7 @@ extern "C" {
 #else
 #define ASSERT(cond, ...)				\
 	do {						\
-		ALOGE(__VA_ARGS__);	\
+		SENSOR_LOGE(__VA_ARGS__);	\
 		assert(cond);				\
 	} while (0)
 #endif
@@ -77,9 +82,9 @@ extern "C" {
 //#define LOGV(...)	ALOGV("[IAM20680] Sensor:" __VA_ARGS__)
 //#define LOGD(...)	ALOGD("[IAM20680] Sensor:" __VA_ARGS__)
 //#endif
-#define LOGI(...)	ALOGI("[IAM20680] Sensor:" __VA_ARGS__)
-#define LOGW(...)	ALOGW("[IAM20680] Sensor:" __VA_ARGS__)
-#define LOGE(...)	ALOGE("[IAM20680] Sensor:" __VA_ARGS__)
+#define LOGI(...)	SENSOR_LOGI(LOG_TAG "[IAM20680] Sensor:" __VA_ARGS__)
+#define LOGW(...)	SENSOR_LOGW(LOG_TAG "[IAM20680] Sensor:" __VA_ARGS__)
+#define LOGE(...)	SENSOR_LOGE(LOG_TAG "[IAM20680] Sensor:" __VA_ARGS__)
 
 
 #define LOGV_IF(cond, ...)	((void)LOGV(__VA_ARGS__))

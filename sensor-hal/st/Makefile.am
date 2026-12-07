@@ -10,6 +10,10 @@ AM_CFLAGS = \
 
 ACLOCAL_AMFLAGS = -I m4
 
+AM_CFLAGS += $(SENSOR_UTILS_CFLAGS)
+requiredlibs =
+requiredlibs += $(SENSOR_UTILS_LIBS)
+
 libasm330sensors_la_SOURCES = \
                 ./src/SensorHAL.cpp \
                 ./src/CircularBuffer.cpp \
@@ -44,7 +48,7 @@ libasm330sensors_la_CFLAGS = $(AM_CFLAGS)
 libasm330sensors_la_LDFLAGS = -lpthread -shared -version-info 1:0:0
 libasm330sensors_la_CPPFLAGS = $(AM_CFLAGS) $(AM_CPPFLAGS)
 endif
-libasm330sensors_la_LIBADD = -lstdc++ -llog
+libasm330sensors_la_LIBADD = $(requiredlibs) -lstdc++ -llog
 
 #Create and Install libraries
 lib_LTLIBRARIES = libasm330sensors.la

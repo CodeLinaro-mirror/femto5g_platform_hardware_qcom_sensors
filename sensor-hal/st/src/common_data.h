@@ -58,6 +58,11 @@ IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #include "../configuration.h"
 #include <utils/Log.h>
+#include <SensorLog.h>
+
+#ifndef LOG_TAG
+#define LOG_TAG "SensorSvc_HAL:"
+#endif
 
 #define ST_HAL_GRAVITY_MAX_ON_EART		(10.7f)
 

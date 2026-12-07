@@ -868,10 +868,7 @@ bool SensorClientImpl::SensorReconfigure(bool enable) {
   if (mClientId != SENSOR_CLIENT_SESSION_ID_INVALID) {
      if (enable) {
 	for (int i = 0 ; i < mSensorCount ; i++) {
-		if (mSensorTrackingOption[i].state == SENSOR_ENABLE) {
-			SensorAPIStartTrackingReqMsg Trackingmsg(mSocketName);
-			rc = sendMessage(reinterpret_cast<uint8_t*>(&Trackingmsg),
-					sizeof(Trackingmsg));
+		if (mSensorTrackingOption[i].batch_count > 0) {
 			SensorAPIStartBatchingReqMsg Configmsg (mSocketName,
 					mSensorTrackingOption[i].sensor_id,
 					mSensorTrackingOption[i].sampling_rate,
@@ -879,6 +876,12 @@ bool SensorClientImpl::SensorReconfigure(bool enable) {
 					mSensorTrackingOption[i].rotate);
 			rc = sendMessage(reinterpret_cast<uint8_t*>(&Configmsg),
 					sizeof(Configmsg));
+		}
+		if (mSensorTrackingOption[i].batch_count > 0 &&
+			mSensorTrackingOption[i].state == SENSOR_ENABLE) {
+			SensorAPIStartTrackingReqMsg Trackingmsg(mSocketName);
+			rc = sendMessage(reinterpret_cast<uint8_t*>(&Trackingmsg),
+					sizeof(Trackingmsg));
 			SensorAPIEnableReqMsg Enablemsg (mSocketName, mSensorTrackingOption[i].sensor_id,
 					mSensorTrackingOption[i].state);
 			rc = sendMessage(reinterpret_cast<uint8_t*>(&Enablemsg),
@@ -1030,6 +1033,8 @@ void SensorClientImpl::onReceive(const string& data) {
 
 		     for (int i = 0 ; i < mSensorCount ; i++) {
 			     mSensorTrackingOption[i].sensor_id = mSensorList[i].sensor_id;
+			     mSensorTrackingOption[i].batch_count = 0;
+			     mSensorTrackingOption[i].state = SENSOR_DISABLE;
 			     mSensorTrackingOption[i].mSensorDataReadCb = nullptr;
 			     mSensorTrackingOption[i].wakeup_enable = false;
 			     memset(&mSensorTrackingOption[i].wakeup, 0, sizeof(struct wakeup_config));
